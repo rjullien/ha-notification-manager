@@ -154,7 +154,11 @@ class TestCoordinatorUpdateData:
         return entry
 
     @pytest.mark.asyncio
-    async def test_logged_in_device_connected(self):
+    @pytest.mark.parametrize("results", [
+        {"data": [{"state": "logged_in"}]},
+        [{"state": "logged_out"}, {"state": "logged_in"}],
+    ], ids=["paginated-object", "array"])
+    async def test_logged_in_device_connected(self, results):
         modules, _ = self._modules()
         with patch.dict(sys.modules, modules):
             coord_mod, c = self._fresh_import()
@@ -162,7 +166,9 @@ class TestCoordinatorUpdateData:
                 MagicMock(), self._entry({c["url"]: "http://b:8080", c["token"]: "t"})
             )
             session = MagicMock()
-            session.get = MagicMock(return_value=_response_cm(200))
+            response = _response_cm(200)
+            response.__aenter__.return_value.json.return_value = {"results": results}
+            session.get.return_value = response
             with patch.object(coord_mod, "async_get_bridge_session", return_value=session):
                 assert await coord._async_update_data() == c["connected"]
 
@@ -172,6 +178,8 @@ class TestCoordinatorUpdateData:
     @pytest.mark.parametrize("payload", [
         {"results": {"data": []}},
         {"results": {"data": [{"state": "logged_out"}]}},
+        {"results": []},
+        {"results": [{"state": "logged_out"}]},
         {"results": {"data": [None, {}]}},
         {"results": {"data": "unexpected"}},
         {"results": None},

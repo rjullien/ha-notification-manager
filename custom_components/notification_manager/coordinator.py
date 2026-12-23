@@ -75,7 +75,7 @@ class NotificationManagerCoordinator(DataUpdateCoordinator[str]):
                 except ValueError:
                     return SENSOR_STATE_DISCONNECTED
                 results = payload.get("results") if isinstance(payload, dict) else None
-                devices = results.get("data") if isinstance(results, dict) else None
+                devices = results.get("data") if isinstance(results, dict) else results
                 if isinstance(devices, list) and any(
                     isinstance(device, dict) and device.get("state") == "logged_in"
                     for device in devices
