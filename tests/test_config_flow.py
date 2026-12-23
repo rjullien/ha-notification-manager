@@ -62,6 +62,7 @@ class TestBridgeValidation:
                     hass, "http://bridge:8080", "token"
                 )
                 assert result is None
+                assert mock_session.get.call_args.args == ("http://bridge:8080/devices",)
 
     @pytest.mark.asyncio
     async def test_auth_failure(self):

@@ -105,7 +105,7 @@ WHATSAPP_CONTACTS: dict = {}
 
 # WhatsApp bridge endpoints
 BRIDGE_SEND_ENDPOINT = "/send/message"
-BRIDGE_HEALTH_ENDPOINT = "/app/status"
+BRIDGE_HEALTH_ENDPOINT = "/devices"
 BRIDGE_TIMEOUT = 10
 BRIDGE_RETRIES = 3
 

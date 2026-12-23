@@ -189,11 +189,11 @@ Stored as `telegram_bots: {principal: <entry_id>, info: <entry_id>}` on the inte
 
 | State | Meaning |
 |-------|---------|
-| `connected` | Bridge is up and responding |
-| `disconnected` | Bridge unreachable or returned error |
+| `connected` | GoWA reports at least one device with state `logged_in` |
+| `disconnected` | None of the devices is logged in, or the bridge request failed |
 | `unknown` | Bridge not yet polled |
 
-The sensor is created only when a bridge URL is configured and polls every **5 minutes**. Use in automations to alert when WhatsApp goes down.
+The sensor is created only when a bridge URL is configured and polls the GoWA `/devices` endpoint every **5 minutes**. Use in automations to alert when WhatsApp goes down.
 
 ---
 
