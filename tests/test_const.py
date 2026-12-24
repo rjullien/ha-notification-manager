@@ -59,7 +59,7 @@ class TestConstDefaults:
                 del sys.modules["notification_manager.const"]
             from notification_manager.const import BRIDGE_SEND_ENDPOINT, BRIDGE_HEALTH_ENDPOINT
             assert BRIDGE_SEND_ENDPOINT == "/send/message"
-            assert BRIDGE_HEALTH_ENDPOINT == "/app/status"
+            assert BRIDGE_HEALTH_ENDPOINT == "/devices"
 
     def test_critical_interval_matches_docstring_intent(self):
         with patch.dict(sys.modules, {"notification_manager.const_private": MagicMock(__all__=[])}):

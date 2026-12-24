@@ -27,7 +27,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class NotificationManagerCoordinator(DataUpdateCoordinator[str]):
-    """Polls the WhatsApp bridge /health endpoint every 5 minutes."""
+    """Polls the WhatsApp bridge for a logged-in device every 5 minutes."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialise the coordinator."""
@@ -65,11 +65,22 @@ class NotificationManagerCoordinator(DataUpdateCoordinator[str]):
                 headers=headers,
                 timeout=aiohttp.ClientTimeout(total=BRIDGE_TIMEOUT),
             ) as resp:
-                if resp.status == 200:
+                if resp.status != 200:
+                    _LOGGER.debug(
+                        "Bridge health returned HTTP %d → disconnected", resp.status
+                    )
+                    return SENSOR_STATE_DISCONNECTED
+                try:
+                    payload = await resp.json()
+                except ValueError:
+                    return SENSOR_STATE_DISCONNECTED
+                results = payload.get("results") if isinstance(payload, dict) else None
+                devices = results.get("data") if isinstance(results, dict) else results
+                if isinstance(devices, list) and any(
+                    isinstance(device, dict) and device.get("state") == "logged_in"
+                    for device in devices
+                ):
                     return SENSOR_STATE_CONNECTED
-                _LOGGER.debug(
-                    "Bridge health returned HTTP %d → disconnected", resp.status
-                )
                 return SENSOR_STATE_DISCONNECTED
         except (aiohttp.ClientError, TimeoutError):
             _LOGGER.debug("Bridge unreachable → disconnected")

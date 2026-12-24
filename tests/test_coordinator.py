@@ -95,6 +95,7 @@ def _response_cm(status: int):
     """Async-context-manager mock mimicking an aiohttp response."""
     resp = MagicMock()
     resp.status = status
+    resp.json = AsyncMock(return_value={"results": {"data": [{"state": "logged_in"}]}})
     cm = MagicMock()
     cm.__aenter__ = AsyncMock(return_value=resp)
     cm.__aexit__ = AsyncMock(return_value=False)
@@ -153,7 +154,11 @@ class TestCoordinatorUpdateData:
         return entry
 
     @pytest.mark.asyncio
-    async def test_http_200_connected(self):
+    @pytest.mark.parametrize("results", [
+        {"data": [{"state": "logged_in"}]},
+        [{"state": "logged_out"}, {"state": "logged_in"}],
+    ], ids=["paginated-object", "array"])
+    async def test_logged_in_device_connected(self, results):
         modules, _ = self._modules()
         with patch.dict(sys.modules, modules):
             coord_mod, c = self._fresh_import()
@@ -161,9 +166,53 @@ class TestCoordinatorUpdateData:
                 MagicMock(), self._entry({c["url"]: "http://b:8080", c["token"]: "t"})
             )
             session = MagicMock()
-            session.get = MagicMock(return_value=_response_cm(200))
+            response = _response_cm(200)
+            response.__aenter__.return_value.json.return_value = {"results": results}
+            session.get.return_value = response
             with patch.object(coord_mod, "async_get_bridge_session", return_value=session):
                 assert await coord._async_update_data() == c["connected"]
+
+        assert session.get.call_args.args == ("http://b:8080/devices",)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("payload", [
+        {"results": {"data": []}},
+        {"results": {"data": [{"state": "logged_out"}]}},
+        {"results": []},
+        {"results": [{"state": "logged_out"}]},
+        {"results": {"data": [None, {}]}},
+        {"results": {"data": "unexpected"}},
+        {"results": None},
+        None,
+    ])
+    async def test_no_logged_in_device_disconnected(self, payload):
+        modules, _ = self._modules()
+        with patch.dict(sys.modules, modules):
+            coord_mod, c = self._fresh_import()
+            coord = coord_mod.NotificationManagerCoordinator(
+                MagicMock(), self._entry({c["url"]: "http://b:8080"})
+            )
+            session = MagicMock()
+            response = _response_cm(200)
+            response.__aenter__.return_value.json.return_value = payload
+            session.get.return_value = response
+            with patch.object(coord_mod, "async_get_bridge_session", return_value=session):
+                assert await coord._async_update_data() == c["disconnected"]
+
+    @pytest.mark.asyncio
+    async def test_invalid_json_disconnected(self):
+        modules, _ = self._modules()
+        with patch.dict(sys.modules, modules):
+            coord_mod, c = self._fresh_import()
+            coord = coord_mod.NotificationManagerCoordinator(
+                MagicMock(), self._entry({c["url"]: "http://b:8080"})
+            )
+            session = MagicMock()
+            response = _response_cm(200)
+            response.__aenter__.return_value.json.side_effect = ValueError("invalid JSON")
+            session.get.return_value = response
+            with patch.object(coord_mod, "async_get_bridge_session", return_value=session):
+                assert await coord._async_update_data() == c["disconnected"]
 
     @pytest.mark.asyncio
     async def test_empty_token_omits_authorization_header(self):
